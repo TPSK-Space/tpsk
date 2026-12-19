@@ -37,7 +37,7 @@ export async function POST(request:NextRequest){
    ...event.payload
   });
   const timestamp=Math.floor(Date.now()/1000).toString();
-  const signature=createHmac("sha256",hmacSecret).update(`${timestamp}.${body}`).digest("hex");
+  const signature=createHmac("sha256",hmacSecret).update(`${timestamp}.${event.event_id}.${body}`).digest("hex");
   try{
    const response=await fetch(financeUrl,{
     method:"POST",
