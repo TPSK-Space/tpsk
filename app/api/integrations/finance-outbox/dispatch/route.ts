@@ -23,8 +23,8 @@ export async function POST(request:NextRequest){
  }
 
  const {data:events,error}=await supabaseServer.from("finance_outbox")
-  .select("event_id,event_type,payload,payload_hash,attempts")
-  .eq("status","pending").order("created_at",{ascending:true}).limit(50);
+  .select("event_id,event_type,payload,payload_hash,attempts,next_attempt_at")
+  .eq("status","pending").lte("next_attempt_at",new Date().toISOString()).order("created_at",{ascending:true}).limit(50);
  if(error)return NextResponse.json({error:"Unable to read Finance outbox"},{status:500});
  if(!events?.length)return NextResponse.json({delivered:0,failed:0,remaining:0});
 
@@ -52,8 +52,12 @@ export async function POST(request:NextRequest){
    });
    if(!response.ok){
     const detail=(await response.text()).slice(0,500);
+    const attempts=event.attempts+1;
+    const delayMs=Math.min(60*60*1000,1000*2**Math.min(attempts,12));
     await supabaseServer.from("finance_outbox").update({
-     attempts:event.attempts+1,last_error:`HTTP ${response.status}: ${detail}`
+     attempts,next_attempt_at:new Date(Date.now()+delayMs).toISOString(),
+     status:attempts>=10?"dead_letter":"pending",
+     last_error:`HTTP ${response.status}: ${detail}`
     }).eq("event_id",event.event_id).eq("status","pending");
     failed++;continue;
    }
@@ -62,8 +66,12 @@ export async function POST(request:NextRequest){
    }).eq("event_id",event.event_id).eq("status","pending");
    delivered++;
   }catch(error){
+   const attempts=event.attempts+1;
+   const delayMs=Math.min(60*60*1000,1000*2**Math.min(attempts,12));
    await supabaseServer.from("finance_outbox").update({
-    attempts:event.attempts+1,last_error:String(error).slice(0,500)
+    attempts,next_attempt_at:new Date(Date.now()+delayMs).toISOString(),
+    status:attempts>=10?"dead_letter":"pending",
+    last_error:String(error).slice(0,500)
    }).eq("event_id",event.event_id).eq("status","pending");
    failed++;
   }
