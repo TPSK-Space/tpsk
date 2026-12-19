@@ -46,16 +46,20 @@ begin
 end;
 $function$;
 
-drop trigger if exists trips_finance_outbox on public.trips;
-create trigger trips_finance_outbox
-after insert or update of name,destination,trip_date,armada,harga_jual_min,base_price,kapasitas_max,kapasitas_terisi
+drop trigger if exists trips_finance_outbox_insert on public.trips;
+create trigger trips_finance_outbox_insert
+after insert on public.trips
+for each row execute function public.enqueue_finance_trip_snapshot();
+
+drop trigger if exists trips_finance_outbox_update on public.trips;
+create trigger trips_finance_outbox_update
+after update of name,destination,trip_date,armada,harga_jual_min,base_price,kapasitas_max,kapasitas_terisi
 on public.trips
 for each row
-when (tg_op='INSERT' or
- old.name is distinct from new.name or old.destination is distinct from new.destination or
- old.trip_date is distinct from new.trip_date or old.armada is distinct from new.armada or
- old.harga_jual_min is distinct from new.harga_jual_min or old.base_price is distinct from new.base_price or
- old.kapasitas_max is distinct from new.kapasitas_max or old.kapasitas_terisi is distinct from new.kapasitas_terisi)
+when (old.name is distinct from new.name or old.destination is distinct from new.destination
+ or old.trip_date is distinct from new.trip_date or old.armada is distinct from new.armada
+ or old.harga_jual_min is distinct from new.harga_jual_min or old.base_price is distinct from new.base_price
+ or old.kapasitas_max is distinct from new.kapasitas_max or old.kapasitas_terisi is distinct from new.kapasitas_terisi)
 execute function public.enqueue_finance_trip_snapshot();
 
 create or replace function public.enqueue_finance_payment_ledger_snapshot()
@@ -66,12 +70,8 @@ begin
  select p.trip_id::text into v_trip_id from public.trip_participants p where p.id=new.participant_id;
  if v_trip_id is null then return new; end if;
  v_snapshot:=jsonb_build_object(
-  'ledger_id',new.id::text,
-  'participant_id',new.participant_id::text,
-  'trip_id',v_trip_id,
-  'amount_paid',new.amount_paid,
-  'payment_status',new.payment_status,
-  'created_at',new.created_at
+  'ledger_id',new.id::text,'participant_id',new.participant_id::text,'trip_id',v_trip_id,
+  'amount_paid',new.amount_paid,'payment_status',new.payment_status,'created_at',new.created_at
  );
  v_hash:=md5(v_snapshot::text);
  insert into public.finance_outbox(event_type,aggregate_type,aggregate_id,payload,payload_hash)
@@ -82,12 +82,16 @@ begin
 end;
 $function$;
 
-drop trigger if exists ledgers_finance_outbox on public.ledgers;
-create trigger ledgers_finance_outbox
-after insert or update of amount_paid,payment_status on public.ledgers
+drop trigger if exists ledgers_finance_outbox_insert on public.ledgers;
+create trigger ledgers_finance_outbox_insert
+after insert on public.ledgers
+for each row execute function public.enqueue_finance_payment_ledger_snapshot();
+
+drop trigger if exists ledgers_finance_outbox_update on public.ledgers;
+create trigger ledgers_finance_outbox_update
+after update of amount_paid,payment_status on public.ledgers
 for each row
-when (tg_op='INSERT' or old.amount_paid is distinct from new.amount_paid
- or old.payment_status is distinct from new.payment_status)
+when (old.amount_paid is distinct from new.amount_paid or old.payment_status is distinct from new.payment_status)
 execute function public.enqueue_finance_payment_ledger_snapshot();
 
 commit;
