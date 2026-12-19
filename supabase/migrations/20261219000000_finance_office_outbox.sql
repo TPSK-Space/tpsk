@@ -12,6 +12,7 @@ create table if not exists public.finance_outbox (
   status text not null default 'pending' check (status in ('pending','delivered','dead_letter')),
   attempts integer not null default 0 check (attempts >= 0),
   created_at timestamptz not null default now(),
+  next_attempt_at timestamptz not null default now(),
   delivered_at timestamptz,
   last_error text
 );
@@ -19,8 +20,34 @@ create table if not exists public.finance_outbox (
 create index if not exists finance_outbox_pending_idx
   on public.finance_outbox(status,created_at) where status='pending';
 alter table public.finance_outbox enable row level security;
-revoke all on public.finance_outbox from anon,authenticated;
+revoke all on public.finance_outbox from public,anon,authenticated,service_role;
 grant select,update on public.finance_outbox to service_role;
+
+do $schema_check$
+begin
+ if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='name')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='destination')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='trip_date')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='armada')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='harga_jual_min')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='base_price')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='kapasitas_max')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trips' and column_name='kapasitas_terisi') then
+  raise exception 'TPSK trips schema does not match Finance outbox contract';
+ end if;
+ if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trip_participants' and column_name='id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trip_participants' and column_name='trip_id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trip_participants' and column_name='id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='participant_id')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='amount_paid')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='payment_status')
+  or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='created_at') then
+  raise exception 'TPSK participant/ledger schema does not match Finance outbox contract';
+ end if;
+end;
+$schema_check$;
 
 create or replace function public.enqueue_finance_trip_snapshot()
 returns trigger language plpgsql security definer set search_path=''
@@ -95,3 +122,6 @@ when (old.amount_paid is distinct from new.amount_paid or old.payment_status is 
 execute function public.enqueue_finance_payment_ledger_snapshot();
 
 commit;
+
+revoke all on function public.enqueue_finance_trip_snapshot() from public,anon,authenticated,service_role;
+revoke all on function public.enqueue_finance_payment_ledger_snapshot() from public,anon,authenticated,service_role;
