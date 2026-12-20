@@ -61,9 +61,10 @@ export async function POST(request:NextRequest){
     }).eq("event_id",event.event_id).eq("status","pending");
     failed++;continue;
    }
-   await supabaseServer.from("finance_outbox").update({
+   const {data:marked,error:markError}=await supabaseServer.from("finance_outbox").update({
     status:"delivered",delivered_at:new Date().toISOString(),attempts:event.attempts+1,last_error:null
-   }).eq("event_id",event.event_id).eq("status","pending");
+   }).eq("event_id",event.event_id).eq("status","pending").select("event_id").maybeSingle();
+   if(markError||!marked){failed++;continue;}
    delivered++;
   }catch(error){
    const attempts=event.attempts+1;
