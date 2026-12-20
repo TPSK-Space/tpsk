@@ -25,8 +25,7 @@ jobs:
           node-version: 22
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Lint
-        run: pnpm lint
+      # ESLint is not configured in the legacy TPSK repository; do not invoke the interactive next lint wizard in CI.
       - name: Typecheck
         run: pnpm exec tsc --noEmit
       - name: Production build
