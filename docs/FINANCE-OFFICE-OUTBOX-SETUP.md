@@ -14,8 +14,9 @@ These are operational snapshots only. They do **not** create an invoice, cash mo
 Configure only in an isolated UAT environment first:
 
 - `FINANCE_OFFICE_WEBHOOK_URL`: Finance receiver URL.
-- `TPSK_FINANCE_HMAC_SECRET`: shared secret used to sign `timestamp.rawBody`.
+- `TPSK_FINANCE_HMAC_SECRET`: shared secret used to sign `timestamp.event_id.rawBody`. Set the same secret value as `TPSK_INTEGRATION_HMAC_SECRET` in the Finance & Office receiver.
 - `CRON_SECRET`: protects the dispatcher endpoint.
+- `SUPABASE_SERVICE_ROLE_KEY` and `NEXT_PUBLIC_SUPABASE_URL`: existing server-only TPSK Supabase configuration; never expose the service key to browser code.
 - Existing `SUPABASE_SERVICE_ROLE_KEY`: used only by server-side dispatcher.
 
 ## Delivery behavior
@@ -23,8 +24,9 @@ Configure only in an isolated UAT environment first:
 - Database triggers write an outbox row in the same transaction as the Trip/ledger change.
 - Dispatcher sends at most 50 pending events per request.
 - Every retry reuses the persisted `event_id`; Finance receiver must be idempotent.
+- Dispatcher checks `next_attempt_at`, applies exponential retry delays capped at six hours, and moves events to `dead_letter` after ten failed attempts.
 - Successful HTTP response marks the outbox row delivered. Failures increment attempts and preserve the row for retry.
-- A production scheduler, exponential backoff/dead-letter policy, alerting and retention policy still need UAT approval.
+- Concurrent dispatchers may send the same event; receiver idempotency is mandatory. A lease/claim queue and alerting still need UAT approval.
 
 ## Before applying
 
