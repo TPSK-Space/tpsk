@@ -1,0 +1,32 @@
+name: TPSK application CI
+on:
+  push:
+    branches:
+      - feature/finance-office-outbox-2026-12-19
+  pull_request:
+    branches:
+      - master
+      - main
+permissions:
+  contents: read
+concurrency:
+  group: tpsk-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      # ESLint is not configured in the legacy TPSK repository; do not invoke the interactive next lint wizard in CI.
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+      - name: Production build
+        run: pnpm build
