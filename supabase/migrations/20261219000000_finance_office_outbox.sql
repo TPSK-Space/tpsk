@@ -18,7 +18,7 @@ create table if not exists public.finance_outbox (
 );
 
 create index if not exists finance_outbox_pending_idx
-  on public.finance_outbox(status,created_at) where status='pending';
+  on public.finance_outbox(status,next_attempt_at,created_at) where status='pending';
 alter table public.finance_outbox enable row level security;
 revoke all on public.finance_outbox from public,anon,authenticated,service_role;
 grant select,update on public.finance_outbox to service_role;
@@ -120,6 +120,9 @@ after update of amount_paid,payment_status on public.ledgers
 for each row
 when (old.amount_paid is distinct from new.amount_paid or old.payment_status is distinct from new.payment_status)
 execute function public.enqueue_finance_payment_ledger_snapshot();
+
+revoke all on function public.enqueue_finance_trip_snapshot() from public,anon,authenticated,service_role;
+revoke all on function public.enqueue_finance_payment_ledger_snapshot() from public,anon,authenticated,service_role;
 
 commit;
 
