@@ -26,6 +26,8 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       # ESLint is not configured in the legacy TPSK repository; do not invoke the interactive next lint wizard in CI.
+      - name: Finance outbox source-contract check
+        run: node scripts/check-finance-outbox-contract.mjs
       - name: Typecheck
         run: pnpm exec tsc --noEmit
       - name: Production build
