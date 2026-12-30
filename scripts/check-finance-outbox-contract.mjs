@@ -5,7 +5,8 @@ const migration = readFileSync(new URL("../supabase/migrations/20261219000000_fi
 const participantStart = migration.indexOf("table_name='trip_participants'");
 const ledgerStart = migration.indexOf("table_name='ledgers'", participantStart);
 assert.ok(participantStart >= 0 && ledgerStart > participantStart, "participant and ledger schema guards must exist");
-const participantGuard = migration.slice(participantStart, ledgerStart);
+const participantGuardEnd = migration.indexOf("column_name='trip_id')", participantStart) + "column_name='trip_id')".length;
+const participantGuard = migration.slice(participantStart, participantGuardEnd);
 
 assert.ok(participantGuard.length > 0, "participant schema guard must exist");
 assert.match(participantGuard, /column_name='id'/, "participant primary key must be checked");
