@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261219000000_finance_office_outbox.sql", import.meta.url), "utf8");
-const participantGuard = migration.match(/if not exists\(select 1 from information_schema\.columns where table_schema='public' and table_name='trip_participants'[\s\S]*?then/);
+const participantStart = migration.indexOf("table_name='trip_participants'");
+const ledgerStart = migration.indexOf("table_name='ledgers'", participantStart);
+assert.ok(participantStart >= 0 && ledgerStart > participantStart, "participant and ledger schema guards must exist");
+const participantGuard = migration.slice(participantStart, ledgerStart);
 
-assert.ok(participantGuard, "participant schema guard must exist");
-assert.match(participantGuard[0], /column_name='id'/, "participant primary key must be checked");
+assert.ok(participantGuard.length > 0, "participant schema guard must exist");
+assert.match(participantGuard, /column_name='id'/, "participant primary key must be checked");
 assert.match(participantGuard[0], /column_name='trip_id'/, "participant Trip foreign key must be checked");
 assert.equal((participantGuard[0].match(/column_name='id'/g) ?? []).length, 1, "participant id guard must not be duplicated");
 assert.match(migration, /select p\.trip_id::text into v_trip_id from public\.trip_participants p where p\.id=new\.participant_id/, "ledger trigger requires participant.trip_id");
