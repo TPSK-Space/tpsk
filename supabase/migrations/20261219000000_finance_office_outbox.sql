@@ -38,7 +38,6 @@ begin
  end if;
  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trip_participants' and column_name='id')
   or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='trip_participants' and column_name='trip_id')
-  or not exists(select 1 from information_schema.columns where table_schema='public' and 
   or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='id')
   or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='participant_id')
   or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='ledgers' and column_name='amount_paid')
