@@ -9,7 +9,7 @@ const participantGuard = migration.slice(participantStart, ledgerStart);
 
 assert.ok(participantGuard.length > 0, "participant schema guard must exist");
 assert.match(participantGuard, /column_name='id'/, "participant primary key must be checked");
-assert.match(participantGuard[0], /column_name='trip_id'/, "participant Trip foreign key must be checked");
-assert.equal((participantGuard[0].match(/column_name='id'/g) ?? []).length, 1, "participant id guard must not be duplicated");
+assert.match(participantGuard, /column_name='trip_id'/, "participant Trip foreign key must be checked");
+assert.equal((participantGuard.match(/column_name='id'/g) ?? []).length, 1, "participant id guard must not be duplicated");
 assert.match(migration, /select p\.trip_id::text into v_trip_id from public\.trip_participants p where p\.id=new\.participant_id/, "ledger trigger requires participant.trip_id");
 console.log("Finance outbox source-contract checks passed.");
